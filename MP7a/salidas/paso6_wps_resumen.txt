@@ -1,0 +1,35 @@
+######## MP7a — PASO 6: AUDITORÍA DE WPS (ampliada) ########
+Fecha: 2026-12-17 10:19
+Objetivo: Grupo3 (10:5A:95:4F:90:0A, ch5)
+
+== Configuración WPS del AP (página del router) ==
+ - WPS habilitado.
+ - Method 1 (PIN) ACTIVO, con dos variantes:
+     * Client's PIN  : el AP actúa de registrar (no es el vector de reaver).
+     * Router's PIN  : registrador externo EXPUESTO. Router's PIN = 71430287.
+ - Method 2/3 (PBC, botón): no atacables por Pixie Dust.
+ - Estado wash: WPS 2.0, Lck=No (no bloqueado).
+
+== HALLAZGO (riesgo de configuración) ==
+ El método WPS-PIN por registrador externo está habilitado. Por diseño, el PIN de 8
+ dígitos se valida en dos mitades (M4/M7), reduciendo el espacio a ~11.000 intentos, y
+ un registrador con el PIN correcto obtiene el PSK en claro. Es una debilidad real;
+ recomendación: DESHABILITAR WPS-PIN (dejar solo PBC si se requiere) o WPS por completo.
+
+== Intentos de explotación (reaver, 3 corridas) ==
+ - Pixie Dust (-K): asocia; no recibe M3 -> no concluye.
+ - PIN conocido (-p 71430287), incl. timeouts largos (-t/-T 30):
+     asocia -> EAP identity -> RECIBE M1 -> ENVÍA M2 -> receive timeout -> WSC NACK
+     -> WPS transaction failed (0x02). Resultado consistente en los 3 intentos.
+
+== Causa raíz ==
+ El adaptador RTL8821AU (driver rtl8821au) capta bien en pasivo y recibe M1, pero NO
+ sostiene el intercambio WPS activo más allá de M2 (timing bidireccional sensible).
+ Es una limitación del adaptador/driver, NO una mitigación del AP.
+
+== Conclusión Tabla 8.6 ==
+ WPS-PIN habilitado y Router's PIN expuesto = superficie crítica presente; PSK no
+ extraído en este entorno por limitación del adaptador. Hardening: deshabilitar WPS-PIN.
+
+== CIERRE (2026-12-17 10:29) ==
+ WPS DESHABILITADO vía HTTP (wps_label=off). Verificado: wash no lista a Grupo3 y el AP reporta off. Red sigue en WPA3.

@@ -1,0 +1,4 @@
+MP7b Paso 3 — Detección de rogue AP (2026-12-18 08:36)
+Rogue AP: SSID Grupo3-Lab, BSSID c4:23:60:9d:45:0e, canal 6, WPA2-Enterprise.
+Señales delatoras: OUI Intel (NIC laptop) en vez de AP; SSID 802.1X no inventariado;
+aparición súbita; potencia variable. Kismet/WIDS lo marca como rogue/SSID duplicado.

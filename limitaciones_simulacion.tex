@@ -1,0 +1,177 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noquoting]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{okgreen}{HTML}{1B7F3B}
+\definecolor{nored}{HTML}{B3261E}
+\definecolor{warnamber}{HTML}{9A6700}
+\newcommand{\si}{\textcolor{okgreen}{\textbf{S\'i}}}
+\newcommand{\no}{\textcolor{nored}{\textbf{No}}}
+\newcommand{\parc}{\textcolor{warnamber}{\textbf{Parcial}}}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.6em}{}
+\setlength{\parskip}{0.4em}
+\setlength{\parindent}{0pt}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\title{\vspace{-1.5cm}\textbf{Alcance y limitaciones de simulaci\'on de las pr\'acticas MP7a y MP7b}}
+\author{Redes Inal\'ambricas (INGE-00100)}
+\date{\today}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\section{Objetivo de este documento}
+
+Determinar qu\'e partes de las pr\'acticas \textbf{MP7a} (auditor\'ia WPA2-PSK)
+y \textbf{MP7b} (Evil Twin y defensa) pueden ejecutarse sin el hardware de
+radiofrecuencia (RF) descrito en el manual, y cu\'ales no. El fin es
+informar una posible actualizaci\'on de la r\'ubrica, distinguiendo lo que
+el estudiante \emph{puede demostrar con evidencia propia} de lo que
+inevitablemente queda como \emph{an\'alisis de limitaciones}.
+
+\section{Hardware de referencia evaluado}
+
+El an\'alisis parte del equipo disponible: un computador port\'atil con
+tarjeta \textbf{Intel Wi-Fi 6 AX201} (driver \texttt{iwlwifi}), \textbf{GPU
+NVIDIA GeForce RTX 3050 Ti} (CUDA operativo) y un router \textbf{TP-Link
+Archer AX12}. El router soporta \textbf{WPA3-SAE con PMF} y \textbf{modo
+WPA/WPA2-Enterprise (802.1X con RADIUS externo)} --- este \'ultimo ya
+utilizado en la pr\'actica P6 ---, por lo que la infraestructura legítima de
+ambas pr\'acticas no es un limitante. Se consideran dos caminos:
+
+\begin{description}[leftmargin=1.4cm,style=nextline]
+  \item[Camino A --- Solo hardware real.] Tarjeta interna Intel + router propio.
+  \item[Camino B --- Radios virtuales.] A\~nadiendo el m\'odulo del kernel de
+    Linux \texttt{mac80211\_hwsim}, que crea interfaces Wi-Fi virtuales que se
+    comunican entre s\'i sin antena f\'isica. No requiere comprar hardware.
+\end{description}
+
+\subsection{Limitaci\'on de origen: tarjetas Intel \texttt{iwlwifi}}
+
+Aunque \texttt{iw} reporta que la AX201 soporta los modos \texttt{monitor} y
+\texttt{AP}, el firmware de Intel \textbf{no permite inyecci\'on de tramas}.
+Esto es una restricci\'on de f\'abrica del driver, no de configuraci\'on.
+En consecuencia, sobre hardware Intel no funcionan de forma fiable:
+\texttt{aireplay-ng} (deauth), ataques WPS/Pixie Dust, ni el levantamiento de
+un Evil Twin funcional. El modo monitor pasivo (solo escucha) a veces opera,
+pero de manera inestable.
+
+\section{MP7a --- Auditor\'ia WPA2-PSK}
+
+\begin{longtable}{L{6.8cm} c c L{4.5cm}}
+\toprule
+\textbf{Actividad (Paso del manual)} & \textbf{Cam. A} & \textbf{Cam. B} & \textbf{Observaci\'on} \\
+\midrule
+\endhead
+Reconocimiento pasivo (airodump-ng) & \parc & \si & Monitor Intel inestable \\
+Detecci\'on de WPS (wash) & \parc & \si & Depende del monitor \\
+Captura del 4-way handshake & \parc & \si & En Cam.~A, pasiva al reconectar un cliente propio (sin deauth) \\
+Deauth dirigido (aireplay-ng) & \no & \si & Intel no inyecta \\
+Captura de PMKID (hcxdumptool) & \parc & \si & Requiere monitor estable \\
+Cracking CPU (aircrack-ng) & \si & \si & No depende del chip \\
+Cracking GPU (hashcat, modo 22000) & \si & \si & GPU RTX 3050 Ti disponible (CUDA) \\
+Impacto de reglas y m\'ascaras & \si & \si & An\'alisis puro de cracking \\
+Migraci\'on a WPA3-SAE + PMF y reprueba & \si & \si & Archer AX12 soporta WPA3-SAE + PMF \\
+C\'alculo de entrop\'ia m\'inima de PSK & \si & \si & Trabajo de an\'alisis \\
+\bottomrule
+\end{longtable}
+
+\textbf{S\'intesis MP7a.} El n\'ucleo acad\'emico (captura de handshake/PMKID,
+cracking CPU/GPU, migraci\'on a WPA3) es plenamente realizable. Lo \'unico que
+el hardware Intel impide es la \emph{inyecci\'on} (deauth y WPS activo); con
+radios virtuales incluso eso se cubre.
+
+\section{MP7b --- Evil Twin, KARMA y defensa}
+
+\begin{longtable}{L{6.8cm} c c L{4.5cm}}
+\toprule
+\textbf{Actividad (Paso del manual)} & \textbf{Cam. A} & \textbf{Cam. B} & \textbf{Observaci\'on} \\
+\midrule
+\endhead
+Evil Twin WPA2-Enterprise (hostapd-wpe) & \no & \si & Necesita inyecci\'on y 2 radios \\
+Captura challenge/response MSCHAPv2 & \no & \si & Depende del Evil Twin \\
+Cracking MSCHAPv2 (hashcat modo 5500) & \si & \si & An\'alisis de cracking puro \\
+Migraci\'on a EAP-TLS + FreeRADIUS & \si & \si & Archer AX12 habla 802.1X (RADIUS, vía P6) \\
+PMF obligatorio descarta la deauth & \no & \si & Requiere inyectar para probarlo \\
+Plan de hardening (Tabla 9.1) & \si & \si & Dise\~no \\
+Actividad ABET SO2 (PI 2.1--2.4) & \si & \si & Dise\~no e ingenier\'ia \\
+\bottomrule
+\end{longtable}
+
+\subsection{Lo que \texttt{mac80211\_hwsim} NO cubre bien en MP7b}
+
+Incluso con radios virtuales, ciertos objetivos quedan artificiales porque
+\textbf{no existe RF real}: todas las radios se oyen igual y con la misma
+potencia. Esto afecta directamente a la Tabla~9.3 (se\~nales que delatan al
+AP falso):
+
+\begin{longtable}{L{6.5cm} c L{6.0cm}}
+\toprule
+\textbf{Se\~nal (Tabla 9.3)} & \textbf{hwsim} & \textbf{Motivo} \\
+\midrule
+\endhead
+BSSID no inventariado & \si & Observable a nivel l\'ogico \\
+Capacidades RSN distintas & \si & Observable en las tramas \\
+Ausencia en el WLC/registro & \si & Se documenta \\
+Potencia an\'omala & \no & Sin diferencia f\'isica de se\~nal que medir \\
+Secuencia de beacons & \parc & Sin realismo f\'isico \\
+\bottomrule
+\end{longtable}
+
+Adem\'as quedan fuera del alcance realista:
+
+\begin{itemize}[leftmargin=1.4cm]
+  \item \textbf{KARMA / MANA y la Preferred Network List:} la demostraci\'on
+    depende de que un \emph{dispositivo real} (tel\'efono) se autoconecte a un
+    SSID recordado. Un cliente virtual se configura manualmente, por lo que se
+    pierde el comportamiento espont\'aneo que ilustra el ataque.
+  \item \textbf{Comportamiento del supplicant real del SO (Tabla 9.2):} el
+    manual pide clientes Windows y Android, uno sin validar certificado y otro
+    con CA expl\'icita. Con \texttt{wpa\_supplicant} virtual se reproduce la
+    l\'ogica, pero no la decisi\'on/UX real del sistema operativo.
+  \item \textbf{Realismo ``por aire'' en general:} todo el tr\'afico ocurre
+    dentro del kernel, no a trav\'es de una antena.
+\end{itemize}
+
+\section{Recomendaciones para la r\'ubrica}
+
+\begin{enumerate}[leftmargin=1.4cm]
+  \item \textbf{Permitir expl\'icitamente \texttt{mac80211\_hwsim}} como entorno
+    v\'alido cuando el estudiante no disponga de un adaptador con inyecci\'on
+    (AR9271 o RTL8812AU). Cubre casi la totalidad de ambas pr\'acticas sin costo.
+  \item \textbf{Reconocer que la detecci\'on por se\~nales de RF} (potencia
+    an\'omala, secuencia de beacons) y los ataques tipo \textbf{KARMA} sobre
+    clientes reales no son plenamente demostrables en entorno simulado.
+    El manual ya invita a esto en la Discusi\'on 9.10 (``limitaciones de la
+    detecci\'on frente a un despliegue real con WIDS/WIPS'').
+  \item \textbf{Convertir esas limitaciones en criterio evaluable:} valorar el
+    an\'alisis cr\'itico de \emph{por qu\'e} una se\~nal no es observable en
+    simulaci\'on tanto como su medici\'on directa.
+  \item \textbf{Separar en la r\'ubrica} lo dependiente de hardware (inyecci\'on,
+    captura por aire) de lo independiente (cracking, migraci\'on a
+    WPA3/EAP-TLS, dise\~no ABET), para no penalizar al estudiante por una
+    limitaci\'on de su tarjeta Wi-Fi.
+\end{enumerate}
+
+\vspace{0.3cm}
+\footnotesize
+\textit{Nota: toda prueba debe ejecutarse \'unicamente sobre redes propias o
+con autorizaci\'on escrita, conforme a la Secci\'on de Consideraciones de
+seguridad del manual y los Arts.~229 y 234 del COIP.}
+
+\end{document}

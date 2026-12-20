@@ -1,0 +1,204 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noquoting]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../img/}}
+\definecolor{okg}{HTML}{1B7F3B}
+\definecolor{nor}{HTML}{B3261E}
+\definecolor{csurf}{HTML}{F2F4F7}
+
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{csurf},
+  breaklines=true,frame=single,rulecolor=\color{gray!40},numbers=none,
+  xleftmargin=4pt,xrightmargin=4pt,aboveskip=6pt,belowskip=6pt}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\setlength{\parskip}{0.4em}\setlength{\parindent}{0pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\si}{\textcolor{okg}{\textbf{S\'i}}}
+\newcommand{\no}{\textcolor{nor}{\textbf{No}}}
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize MP7b — Evil Twin y defensa EAP-TLS}
+\rhead{\footnotesize Grupo 3 — Redes Inal\'ambricas}
+\cfoot{\thepage}
+
+\title{\vspace{-1.3cm}\textbf{MP7b — Evil Twin, captura de credenciales 802.1X\\y construcci\'on de la defensa (EAP-TLS + PMF)}}
+\author{Universidad de Cuenca — Redes Inal\'ambricas (INGE-00100) — Grupo 3}
+\date{\today}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\section{Resumen ejecutivo}
+Se reprodujo en laboratorio aislado un ataque de \textbf{Evil Twin} contra una red
+\textbf{WPA2-Enterprise}. Levantando un AP falso con \texttt{hostapd-wpe} que anuncia el SSID del
+escenario (\texttt{Grupo3-Lab}), un cliente configurado \textbf{sin validar el certificado del
+servidor} (PEAP-MSCHAPv2) se asoci\'o y \textbf{entreg\'o sus credenciales}: se captur\'o el par
+\emph{challenge/response} MSCHAPv2 del usuario \texttt{alumno1} y, mediante \texttt{hashcat}
+(modo 5500), se \textbf{recuper\'o la contrase\~na} \texttt{password1} de forma pr\'acticamente
+instant\'anea. El \textbf{hallazgo cr\'itico} es la \textbf{falta de validaci\'on del certificado
+del servidor en el cliente}, que convierte a PEAP-MSCHAPv2 en trivialmente atacable. La
+remediaci\'on es t\'ecnica: \textbf{EAP-TLS con validaci\'on estricta de la CA} y \textbf{PMF
+obligatorio}. Si el MP7a demostr\'o \emph{qu\'e se rompe} en WPA2-PSK, el MP7b demuestra
+\emph{c\'omo} la mala configuraci\'on del suplicante entrega credenciales y c\'omo la autenticaci\'on
+mutua lo neutraliza.
+
+\section{Alcance, autorizaci\'on y \'etica}
+Todas las acciones se ejecutaron \textbf{exclusivamente} sobre una red de laboratorio propia y
+aislada (\texttt{Grupo3-Lab}), con un SSID y banda distintos al resto del edificio, y contra un
+cliente de prueba propio. No se auditaron redes de terceros, campus ni \texttt{eduroam}. Marco
+legal: COIP arts.\ 229 y 234 y LOPDP. Se conserva la autorizaci\'on escrita y las credenciales
+capturadas se destruir\'an al cierre de la pr\'actica.
+
+\section{Metodolog\'ia y entorno}
+Metodolog\'ia PTES. Por incompatibilidades de \texttt{hostapd-wpe} con las bibliotecas OpenSSL de la
+distribuci\'on anfitriona, el AP falso se ejecut\'o en un \textbf{contenedor Kali} (imagen
+\texttt{mp7b-wpe} con \texttt{hostapd-wpe} v2.10), usando la radio del anfitri\'on. El adaptador
+interno \textbf{Intel AX201} (\texttt{iwlwifi}) actu\'o como AP (sostiene de forma fiable el
+intercambio EAPOL); el adaptador USB RTL8821AU se reserv\'o como estaci\'on de conectividad.
+
+\begin{center}
+\begin{tabular}{L{3.6cm} L{10.5cm}}
+\toprule
+\textbf{Rol} & \textbf{Detalle} \\
+\midrule
+AP falso (Evil Twin) & \texttt{hostapd-wpe} (Kali/Docker) en Intel AX201; SSID \texttt{Grupo3-Lab}, canal 6, WPA2-EAP (PEAP) \\
+Cliente v\'ictima & Laptop Windows (MAC \texttt{20:1e:88:42:1a:94}) con PEAP-MSCHAPv2 y \textbf{sin validar certificado} \\
+Cracking & \texttt{hashcat -m 5500} (NetNTLMv1/MSCHAPv2) sobre \texttt{rockyou} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Paso 1–2: Evil Twin y captura de credenciales 802.1X (OE1, OE2)}
+Al levantar el AP falso y forzar la conexi\'on del cliente mal configurado, \texttt{hostapd-wpe}
+registr\'o el intercambio PEAP y extrajo el \emph{challenge/response} MSCHAPv2:
+
+\begin{lstlisting}
+mschapv2: username:  alumno1
+          challenge: 89:fd:ea:1c:4a:0e:b9:01
+          response:  a1:bc:a0:aa:ab:db:5a:74:81:8b:96:3f:90:46:a9:56:80:bf:52:68:4e:53:5f:7f
+hashcat (m5500): alumno1::::a1bca0aaabdb5a74818b963f9046a95680bf52684e535f7f:89fdea1c4a0eb901
+\end{lstlisting}
+
+El cracking offline recuper\'o la contrase\~na de inmediato:
+
+\begin{lstlisting}
+hashcat -m 5500 cred.5500 rockyou.txt  ->  Status: Cracked (4.7 MH/s, CPU)
+alumno1::::a1bca0aaabdb5a74818b963f9046a95680bf52684e535f7f:89fdea1c4a0eb901:password1
+=> usuario = alumno1   contrase\~na = password1
+\end{lstlisting}
+
+\textbf{Interpretaci\'on.} El cliente, al no validar el certificado del servidor, no distingue el AP
+leg\'itimo del falso: completa el t\'unel PEAP contra el atacante y expone el \emph{hash} MSCHAPv2,
+que es crackeable offline. La captura y el \emph{crack} se lograron sobre el aire con un cliente
+real. Evidencia: \texttt{salidas/hostapd\_wpe\_capture.log}, \texttt{salidas/paso2\_credencial\_crackeada.txt},
+\texttt{capturas/cred\_mschapv2.5500}.
+
+\section{Hallazgos y severidad}
+\begin{center}
+\begin{tabular}{L{6.6cm} c L{5.2cm}}
+\toprule
+\textbf{Hallazgo} & \textbf{Severidad (CVSS)} & \textbf{Nota} \\
+\midrule
+Cliente sin validaci\'on de certificado de servidor & Alta (8.1) & Permite Evil Twin y robo de credenciales MSCHAPv2. \\
+MSCHAPv2 crackeable offline & Alta (7.5) & Contrase\~na d\'ebil (\texttt{password1}) recuperada al instante. \\
+Ausencia de EAP-TLS / autenticaci\'on mutua & Media (6.5) & Sin cert.\ de cliente no hay confianza bidireccional. \\
+PMF no obligatorio (escenario WPA2-Enterprise) & Media (5.3) & Facilita desautenticaci\'on y reconexi\'on al rogue. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Defensa: EAP-TLS + PMF (Paso 4) — verificado en vivo}
+La remediaci\'on consiste en migrar el cliente a \textbf{EAP-TLS con validaci\'on expl\'icita de la
+CA del laboratorio} (certificados \texttt{ca.crt} + \texttt{cliente1.p12}) y \textbf{PMF
+obligatorio}. Se repiti\'o el ataque del Paso 1 con el mismo Evil Twin y \textbf{dos clientes en
+paralelo}: uno que valida la CA y otro que no. El cliente que valida el certificado
+\textbf{aborta la conexi\'on} con una alerta TLS \texttt{unknown ca}, sin completar el t\'unel ni
+exponer credencial:
+
+\begin{lstlisting}
+# Cliente que valida la CA (EAP-TLS)  -- MAC 06:e5:c6:5d:a5:60
+Supplicant used EAP type: 13 (TLS)
+SSL: SSL3 alert: read (remote end reported an error):fatal:unknown ca
+OpenSSL: openssl_handshake - error ...:tlsv1 alert unknown ca
+CTRL-EVENT-EAP-FAILURE ... authentication failed   => SIN credencial capturada
+
+# Cliente SIN validar cert (control)  -- MAC 3a:c2:a1:a0:19:8d
+IEEE 802.1X: Identity received: 'alumno1'  ->  mschapv2 challenge/response capturado
+\end{lstlisting}
+
+El resultado confirmado sobre el aire:
+
+\begin{center}
+\begin{tabular}{L{5.6cm} c c}
+\toprule
+\textbf{Vector} & \textbf{Cliente sin validar cert} & \textbf{Cliente EAP-TLS (valida CA)} \\
+\midrule
+Asociaci\'on al Evil Twin & \si & \no\ (rechaza cert.\ no firmado por la CA) \\
+Captura de credencial MSCHAPv2 & \si\ (\texttt{alumno1}) & \no\ (no hay secreto que exponer) \\
+Crack offline de la contrase\~na & \si\ (\texttt{password1}) & \no \\
+Desautenticaci\'on efectiva & \si & \no\ (descartada por PMF) \\
+\bottomrule
+\end{tabular}
+
+{\footnotesize Tabla 9.2 — Antes y despu\'es de EAP-TLS. Columna derecha \textbf{verificada en vivo}
+(alerta \texttt{unknown ca}, sin fuga). Evidencia: \texttt{salidas/paso4\_eaptls\_defensa.log},
+\texttt{salidas/paso4\_resumen.txt}.}
+\end{center}
+
+La defensa es \textbf{del lado del cliente}: el mismo AP falso sigue filtrando las credenciales del
+cliente mal configurado, mientras no obtiene nada del cliente que valida la CA. La seguridad de
+802.1X depende de que \emph{cada} suplicante valide el certificado del servidor.
+
+\section{Detecci\'on del rogue AP (Paso 3) — realizada}
+Con un adaptador en modo monitor (an\'alisis tipo \textbf{Kismet}/WIDS) se detect\'o el Evil Twin
+mientras emit\'ia. Se\~nales que lo delatan: un SSID 802.1X (\texttt{Grupo3-Lab}) anunciado por el
+\textbf{BSSID \texttt{c4:23:60:9d:45:0e}}, cuyo OUI \texttt{c4:23:60} pertenece a una \textbf{tarjeta
+de laptop (Intel)} y \textbf{no} a un AP corporativo; AP \textbf{no inventariado} de aparici\'on
+s\'ubita y potencia variable. Un WIDS lo clasifica como \emph{rogue}/SSID sospechoso.
+Evidencia: \texttt{salidas/paso3\_deteccion\_rogue.txt}, \texttt{capturas/rogue\_detection.csv}.
+
+\section{Plan de hardening (Paso 5 / OE5)}
+\begin{itemize}[leftmargin=1.1cm,itemsep=1pt]
+  \item \textbf{EAP-TLS} con certificados de cliente y validaci\'on estricta de la CA ra\'iz; deshabilitar PEAP/MSCHAPv2.
+  \item \textbf{PMF obligatorio} (802.11w) y, donde sea posible, \textbf{WPA3-Enterprise}.
+  \item \textbf{Fijar el certificado/CA del servidor} en el perfil del cliente (evita el "no validar").
+  \item \textbf{WIDS/WIPS} y monitoreo (Kismet/NZyme) para detectar SSID duplicados y rogue APs.
+  \item \textbf{Accounting RADIUS} y rotaci\'on de credenciales; segmentaci\'on por \textbf{VLAN}.
+\end{itemize}
+
+\section{Conclusi\'on}
+El Evil Twin no explota una debilidad del protocolo sino una \textbf{mala configuraci\'on del
+cliente}: sin validaci\'on del certificado del servidor, PEAP-MSCHAPv2 entrega credenciales
+crackeables. La defensa efectiva es la \textbf{autenticaci\'on mutua con EAP-TLS} y \textbf{PMF
+obligatorio}, que eliminan tanto el robo de credenciales como la desautenticaci\'on.
+
+\section{Referencias}
+{\small
+\begin{enumerate}[leftmargin=0.9cm,itemsep=1pt]
+  \item The Penetration Testing Execution Standard (PTES). \url{http://www.pentest-standard.org/}.
+  \item NIST SP 800-115, \emph{Technical Guide to Information Security Testing and Assessment}, 2008.
+  \item IEEE Std 802.11-2020 (RSN, 802.1X, 802.11w/PMF).
+  \item IETF RFC 5216, \emph{The EAP-TLS Authentication Protocol}.
+  \item IETF RFC 2759, \emph{Microsoft PPP CHAP Extensions, Version 2 (MS-CHAPv2)}.
+  \item Aircrack-ng / hostapd-wpe. \url{https://github.com/aircrack-ng/hostapd-wpe}.
+  \item hashcat, modo 5500 (NetNTLMv1/MSCHAPv2). \url{https://hashcat.net/wiki/}.
+  \item Kismet Wireless. \url{https://www.kismetwireless.net/}.
+  \item Asamblea Nacional del Ecuador, COIP, arts.\ 229 y 234; LOPDP (2021).
+\end{enumerate}}
+
+\end{document}

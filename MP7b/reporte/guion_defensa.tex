@@ -1,0 +1,117 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noquoting]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\definecolor{okg}{HTML}{1B7F3B}
+\definecolor{acc}{HTML}{1A4E8A}
+\setlength{\parindent}{0pt}\setlength{\parskip}{0.35em}
+\newcommand{\q}[1]{\vspace{2pt}\textbf{\textcolor{acc}{P: #1}}\par}
+\newcommand{\rsp}[1]{\textbf{R:} #1\par\vspace{3pt}}
+\newcommand{\step}[1]{\vspace{3pt}\textbf{\textcolor{okg}{#1}}\par}
+
+\title{\vspace{-1.4cm}\textbf{Gui\'on de defensa — MP7b}\\[2pt]
+\large Evil Twin contra WPA2-Enterprise y defensa con EAP-TLS + PMF}
+\author{Redes Inal\'ambricas (INGE-00100) — Grupo 3 — Universidad de Cuenca}
+\date{}
+\begin{document}
+\maketitle
+\vspace{-1.1cm}
+
+\section*{1. Apertura (30 s) — enmarca el trabajo}
+``El objetivo fue montar un \textbf{Evil Twin (AP falso)} contra una red \textbf{WPA2-Enterprise}
+en laboratorio aislado, demostrar que un cliente \textbf{que no valida el certificado del servidor}
+entrega sus credenciales, y \textbf{verificar que EAP-TLS con validaci\'on de la CA + PMF}
+neutraliza el ataque.''
+\begin{itemize}[leftmargin=1.2cm,itemsep=0pt,topsep=1pt]
+  \item \textbf{Alcance:} solo nuestra red de laboratorio \texttt{Grupo3-Lab} y clientes propios.
+  \item \textbf{Autorizaci\'on:} entorno controlado, SSID y banda distintos a los del campus.
+  \item \textbf{Legal:} COIP arts.\ 229/234 y LOPDP — nunca se tocaron redes de terceros.
+\end{itemize}
+
+\section*{2. Recorrido PTES (2--3 min) — di qu\'e, con qu\'e y por qu\'e}
+\step{Montaje del Evil Twin.} ``Levant\'e un AP falso con \texttt{hostapd-wpe} (en un contenedor
+\textbf{Kali/Docker}, porque no compila en la distro del host) anunciando el SSID
+\texttt{Grupo3-Lab} en WPA2-Enterprise/PEAP. Us\'e el \textbf{Intel AX201} como AP y el T2U como
+estaci\'on de internet.'' \emph{Por qu\'e:} \texttt{hostapd-wpe} act\'ua como \textbf{RADIUS rogue}
+que registra el intercambio EAP.
+
+\step{Captura de credenciales.} ``El cliente \textbf{sin validar el certificado} (Windows, PEAP) se
+asoci\'o y complet\'o el t\'unel contra \emph{mi} servidor; captur\'e su \textbf{MSCHAPv2}
+(usuario \texttt{alumno1}, \emph{challenge/response}).'' \emph{Por qu\'e:} ese par es
+crackeable \emph{offline}.
+
+\step{Cracking.} ``Con \texttt{hashcat -m 5500} (NetNTLMv1/MSCHAPv2) sobre \texttt{rockyou}
+recuper\'e la contrase\~na \texttt{password1} al instante.'' \emph{Nota t\'ecnica:} el modo 5500 no
+corri\'o en la GPU (falta el CUDA SDK), as\'i que lo ejecut\'e en \textbf{CPU} con el backend
+\texttt{pocl}.
+
+\step{Detecci\'on (lado defensivo, Paso 3).} ``Desde un adaptador en monitor detect\'e el rogue AP:
+el SSID 802.1X \texttt{Grupo3-Lab} lo anunciaba el \textbf{BSSID \texttt{c4:23:60:9d:45:0e}}, cuyo OUI
+es de una \textbf{tarjeta de laptop (Intel)}, no de un AP corporativo; AP \textbf{no inventariado},
+aparici\'on s\'ubita.'' \emph{Por qu\'e:} un WIDS lo marca como sospechoso.
+
+\step{Defensa: EAP-TLS + PMF (la clave).} ``Repet\'i el ataque con \textbf{dos clientes a la vez}
+sobre el mismo AP falso. El cliente que \textbf{valida la CA} abort\'o con una alerta TLS
+\texttt{unknown ca} (\texttt{EAP-FAILURE}) \textbf{sin filtrar nada}; el cliente mal configurado
+sigui\'o entregando sus credenciales.'' \emph{Conclusi\'on:} la autenticaci\'on mutua corta el
+ataque de ra\'iz.
+
+\section*{3. Hallazgo clave y remediaci\'on (30 s)}
+``El Evil Twin \textbf{no rompe el protocolo}: explota la \textbf{mala configuraci\'on del cliente}.
+Sin validaci\'on del certificado del servidor, PEAP-MSCHAPv2 entrega credenciales crackeables.
+Remediaci\'on priorizada: \textbf{EAP-TLS} con validaci\'on estricta de la CA (y fijado del
+certificado del servidor en el perfil), \textbf{PMF obligatorio (802.11w)}, deshabilitar
+PEAP/MSCHAPv2, \textbf{WIDS/WIPS} para rogue APs y, donde sea posible, \textbf{WPA3-Enterprise}.''
+
+\section*{4. Preguntas dif\'iciles y c\'omo responderlas}
+
+\q{¿Qu\'e es exactamente lo vulnerable: el AP, el protocolo o el cliente?}
+\rsp{El \textbf{cliente}. 802.1X es seguro \emph{si} el suplicante valida el certificado del
+servidor. Si no lo valida, no distingue mi RADIUS del leg\'itimo y completa el t\'unel contra el
+atacante. Lo probamos lado a lado: mismo AP falso, el cliente que valida \textbf{no} filtra.}
+
+\q{¿Por qu\'e usaste el Intel como AP y no el T2U?}
+\rsp{El T2U (RTL8821AU) habilita el AP pero \textbf{no recibe el EAPOL de subida} del cliente en modo
+AP, as\'i que el EAP se atasca en la identidad. El \textbf{Intel AX201 (iwlwifi)} sostiene el
+intercambio de forma fiable. Es la misma debilidad de RX que vimos en el WPS del MP7a.}
+
+\q{¿Qu\'e significa la alerta \texttt{unknown ca}?}
+\rsp{Es el \textbf{cliente} avisando, durante el \emph{handshake} TLS, que el certificado del
+servidor \textbf{no est\'a firmado por una CA en la que conf\'ia}. Aborta antes de enviar credencial
+alguna. Es la prueba directa de que la defensa funciona.}
+
+\q{¿Por qu\'e la contrase\~na cay\'o ``al instante''?}
+\rsp{Porque \texttt{password1} est\'a en \texttt{rockyou}. El cracking de MSCHAPv2 es r\'apido; con
+una contrase\~na d\'ebil no hay margen. Aun as\'i, el problema de ra\'iz es el \emph{robo} de la
+credencial, no s\'olo su debilidad: con EAP-TLS no hay secreto que robar.}
+
+\q{¿No bastaba con una contrase\~na fuerte?}
+\rsp{No. Una contrase\~na fuerte retrasa el \emph{crack}, pero el atacante igual \textbf{captura la
+credencial} y puede hacer \emph{relay} o fuerza bruta sin l\'imite \emph{offline}. La soluci\'on
+estructural es \textbf{no exponerla}: EAP-TLS (certificados) y validaci\'on de la CA.}
+
+\q{¿Y PMF, qu\'e aporta aqu\'i?}
+\rsp{Impide la \textbf{desautenticaci\'on} que se usa para empujar a los clientes hacia el Evil Twin:
+con 802.11w las tramas de gesti\'on van protegidas y el cliente ignora el deauth falso.}
+
+\q{¿Esto fue legal y seguro?}
+\rsp{S\'i: red propia (\texttt{Grupo3-Lab}), aislada, SSID y banda distintos al campus, clientes
+propios. Las credenciales capturadas se usan solo como evidencia y \textbf{se eliminan al cierre}
+(COIP 229/234, LOPDP).}
+
+\section*{5. Si piden demostraci\'on en vivo}
+\textbf{Montaje:} T2U como estaci\'on de internet (nunca se toca la interfaz que da internet) e Intel
+liberado como AP. \textbf{(1)} lanzar el Evil Twin \texttt{Grupo3-Lab} con
+\texttt{salidas/evil\_twin.sh}; \textbf{(2)} conectar el \textbf{cliente sin validar cert} y mostrar
+en el log la captura MSCHAPv2 de \texttt{alumno1}; \textbf{(3)} \textbf{crack en vivo} con
+\texttt{hashcat -m 5500 ... --backend-ignore-cuda -D 1} (recupera \texttt{password1}); \textbf{(4)}
+conectar el \textbf{cliente EAP-TLS} y mostrar la alerta \texttt{unknown ca} (sin fuga). Al terminar,
+detener el contenedor y restaurar las interfaces a NetworkManager.
+
+\end{document}

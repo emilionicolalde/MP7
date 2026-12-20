@@ -1,0 +1,11 @@
+######## MP7a — PASO 5: RESULTADO DE CRACKING ########
+Hash objetivo (22000): WPA*02*d82344c0c93d6e56f20dc11777889008*...
+SSID: Grupo3 (hex 477275706f33) | BSSID: 10:5a:95:4f:90:0b (5GHz)
+
+Modo               Hardware                 Velocidad     Diccionario/ataque       Resultado
+aircrack-ng        i7-11370H (8 hilos CPU)  ~12.0 k/s     rockyou.txt              NO (agotado parcial, no está)
+hashcat -m22000    RTX 3050 Ti (GPU)        ~182 kH/s     rockyou.txt              NO (Exhausted)
+hashcat -a6 (hyb)  RTX 3050 Ti (GPU)        ~180 kH/s     SSID + ?l?l?l            SÍ -> Grupo3abc
+
+Factor GPU/CPU: ~15x (182 kH/s vs 12 kH/s)
+PSK recuperada: Grupo3abc (9 caracteres, derivada del SSID -> débil)

@@ -1,0 +1,34 @@
+
+Reaver v1.6.6 WiFi Protected Setup Attack Tool
+Copyright (c) 2011, Tactical Network Solutions, Craig Heffner <cheffner@tacnetsol.com>
+
+[+] Switching wlan0 to channel 5
+[+] Waiting for beacon from 10:5A:95:4F:90:0A
+[+] Received beacon from 10:5A:95:4F:90:0A
+[!] Found packet with bad FCS, skipping...
+[+] Trying pin "12345670"
+[+] Sending authentication request
+[+] Sending association request
+[+] Associated with 10:5A:95:4F:90:0A (ESSID: Grupo3)
+[+] Sending EAPOL START request
+[+] Received identity request
+[+] Sending identity response
+[!] WARNING: Receive timeout occurred
+[+] Sending WSC NACK
+[!] WPS transaction failed (code: 0x02), re-trying last pin
+[+] Trying pin "12345670"
+[+] Sending authentication request
+[+] Sending association request
+[!] WARNING: Receive timeout occurred
+[+] Sending authentication request
+[+] Sending association request
+[+] Associated with 10:5A:95:4F:90:0A (ESSID: Grupo3)
+[+] Sending EAPOL START request
+[!] WARNING: Receive timeout occurred
+[+] Sending EAPOL START request
+[!] WARNING: Receive timeout occurred
+[+] Sending EAPOL START request
+[!] WARNING: Receive timeout occurred
+[+] Sending EAPOL START request
+[!] WARNING: Receive timeout occurred
+[+] Sending EAPOL START request

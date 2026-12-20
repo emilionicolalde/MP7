@@ -1,0 +1,17 @@
+MP7b Paso 4 — Defensa EAP-TLS / validacion de certificado (2026-12-18 08:49)
+Evil Twin: Grupo3-Lab (hostapd-wpe, Intel wlan1).
+Prueba lado a lado sobre el MISMO AP falso, con dos clientes:
+
+[A] Cliente DEFENDIDO  MAC 06:e5:c6:5d:a5:60  (ident. cliente1/estudiante1, EAP-TLS, valida la CA):
+    - Supplicant used EAP type: 13 (TLS)
+    - SSL3 alert: fatal: unknown ca   (tlsv1 alert unknown ca)  <= rechaza el certificado del AP
+    - CTRL-EVENT-EAP-FAILURE -> authentication failed
+    - NO filtro challenge/response  =>  SIN FUGA DE CREDENCIALES.
+
+[B] Cliente VULNERABLE  MAC 3a:c2:a1:a0:19:8d  (ident. alumno1, PEAP sin validar cert):
+    - Completo el tunel PEAP y filtro MSCHAPv2 challenge/response (como en el Paso 2).
+
+CONCLUSION: la defensa es del lado del CLIENTE. Validar el certificado del servidor
+(EAP-TLS / fijar la CA) neutraliza el Evil Twin: el cliente defendido no entrega nada,
+mientras el cliente mal configurado sigue filtrando. La seguridad de 802.1X depende de
+que CADA suplicante valide la CA; con EAP-TLS + PMF obligatorio el ataque queda sin efecto.

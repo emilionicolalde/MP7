@@ -1,0 +1,15 @@
+Status...........: Running
+Speed.#01........:   182.4 kH/s (92.84ms) @ Accel:54 Loops:1024 Thr:64 Vec:1
+Recovered........: 0/1 (0.00%) Digests, 0 (0.00%) new
+Progress.........: 5906663/14344391 (41.18%)
+Candidates.#01...: mainorilove -> luvboogie
+Status...........: Running
+Speed.#01........:   181.9 kH/s (93.53ms) @ Accel:54 Loops:1024 Thr:64 Vec:1
+Recovered........: 0/1 (0.00%) Digests, 0 (0.00%) new
+Progress.........: 11074415/14344391 (77.20%)
+Candidates.#01...: JOAOSILVA -> GURLDOPE27
+Status...........: Exhausted
+Speed.#01........:   181.7 kH/s (90.83ms) @ Accel:54 Loops:1024 Thr:64 Vec:1
+Recovered........: 0/1 (0.00%) Digests, 0 (0.00%) new
+Progress.........: 14344391/14344391 (100.00%)
+Candidates.#01...: !961501AgB -> $HEX[042a0337c2a156616d6f732103]

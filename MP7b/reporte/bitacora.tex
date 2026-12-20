@@ -1,0 +1,52 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noquoting]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\setlength{\parindent}{0pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize MP7b — Bit\'acora}\rhead{\footnotesize Grupo 3}\cfoot{\thepage}
+\title{\vspace{-1.3cm}\textbf{MP7b — Bit\'acora de actividades}}
+\author{Redes Inal\'ambricas (INGE-00100) — Grupo 3}
+\date{\today}
+\begin{document}
+\maketitle\thispagestyle{fancy}
+\vspace{-0.6cm}
+
+Registro cronol\'ogico de la pr\'actica MP7b (Evil Twin vs WPA2-Enterprise y defensa EAP-TLS).
+Todas las acciones sobre la red propia aislada \texttt{Grupo3-Lab}.
+
+\begin{center}
+\begin{tabular}{l L{12.8cm}}
+\toprule
+\textbf{Hora} & \textbf{Acci\'on} \\
+\midrule
+\multicolumn{2}{l}{\textit{17 dic 2026}} \\
+18:40 & Preparaci\'on del entorno: \texttt{hostapd-wpe} no compila en el host (OpenSSL 4.0) $\rightarrow$ se construye imagen Docker \texttt{mp7b-wpe} sobre Kali (31 \texttt{.deb} v\'ia HTTPS). \\
+19:20 & Config \texttt{evil\_twin.conf} (SSID \texttt{Grupo3-Lab}, ch6, WPA2-EAP/PEAP, certs de prueba). Verificaci\'on de modo AP. \\
+\midrule
+\multicolumn{2}{l}{\textit{18 dic 2026}} \\
+08:05 & Primer intento de Evil Twin sobre el T2U (rtl8821au): AP habilitado pero no recibe el EAPOL de subida del cliente (no captura). \\
+08:12 & Cambio de roles: T2U como estaci\'on de internet; \textbf{Intel AX201} liberado como AP. Evil Twin \texttt{AP-ENABLED}. \\
+08:18 & Cliente Windows (sin validar cert) se asocia; \texttt{hostapd-wpe} captura MSCHAPv2 de \texttt{alumno1} (challenge/response). \\
+08:22 & Crack offline: \texttt{hashcat -m 5500} (pocl/CPU) recupera \texttt{password1} al instante. \\
+08:36 & Paso 3 — Detecci\'on del rogue AP en modo monitor: SSID 802.1X \texttt{Grupo3-Lab} con BSSID \texttt{c4:23:60:9d:45:0e} (OUI Intel = NIC de laptop, no AP). \\
+08:47 & Paso 4 — Prueba de defensa: cliente \textbf{EAP-TLS} que valida la CA $\rightarrow$ alerta TLS \texttt{unknown ca}, \texttt{EAP-FAILURE}, \textbf{sin fuga}; cliente sin validar sigue filtrando. \\
+08:49 & Evil Twin detenido; interfaces restauradas a NetworkManager; internet verificado. \\
+08:55 & Reporte PTES, Tabla 9.2 (verificada) y plan de hardening completados. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.3cm}
+\textbf{Cierre.} Credenciales capturadas y evidencias conservadas solo para el informe; se eliminan
+al cierre de la pr\'actica. Ataques ejecutados \'unicamente sobre \texttt{Grupo3-Lab} (red propia),
+sin afectar redes de terceros ni del campus.
+
+\end{document}

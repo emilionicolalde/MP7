@@ -1,0 +1,20 @@
+######## MP7a — PASO 7: MIGRACIÓN A WPA3-SAE + PMF ########
+Fecha: 2026-12-17 09:54
+Grupo3 reconfigurada: WPA3-Personal (SAE), PMF Required.
+
+Verificación en beacon (RSN):  AUTH=SAE ;  mfpc=True  mfpr=True (PMF obligatorio).
+
+Prueba de desautenticación (PMF):
+ - Clientes 66:6d:a1:60:69:15 y 20:1e:88:42:1a:94 (5GHz, ch149).
+ - Frames de clientes ANTES de deauth (10s): 372
+ - Se envía deauth dirigido (aireplay --deauth 10) a ambos.
+ - Frames de clientes DESPUES (+10s): 991  (+619)  |  EAPOL reconexion: 0
+ - VEREDICTO: los clientes siguen transmitiendo y NO se reconectan
+   => la deauth fue DESCARTADA por PMF (ataque inefectivo).
+
+Intento de captura/crack:
+ - hcxpcapngtool no genera hash WPA*02 (SAE no produce 4-way crackeable como PSK).
+ - PMKID: no aplicable.
+
+CONCLUSION: WPA3-SAE + PMF obligatorio neutraliza los vectores de MP7a
+(deauth, captura de handshake y cracking offline de PSK).

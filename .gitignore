@@ -1,0 +1,27 @@
+# === Material sensible: NO subir ===
+# Clave privada del laboratorio (bundle PKCS#12 con private key)
+cliente1.p12
+
+# Credenciales capturadas / crackeadas y hashes extraídos
+MP7b/capturas/cred_mschapv2.5500
+MP7b/salidas/paso2_credencial_crackeada.txt
+MP7a/salidas/paso5_resultado_crack.txt
+MP7a/capturas/grupo3.22000
+*.5500
+
+# === Artefactos de compilación LaTeX ===
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+*.bbl
+*.blg
+*.lof
+*.lot
+
+# Sistema
+.DS_Store
+Thumbs.db

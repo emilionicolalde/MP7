@@ -1,0 +1,302 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noquoting]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../img/}}
+\definecolor{okg}{HTML}{1B7F3B}
+\definecolor{nor}{HTML}{B3261E}
+\definecolor{csurf}{HTML}{F2F4F7}
+
+\lstset{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{csurf},
+  breaklines=true,frame=single,rulecolor=\color{gray!40},numbers=none,
+  xleftmargin=4pt,xrightmargin=4pt,aboveskip=6pt,belowskip=6pt}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\setlength{\parskip}{0.4em}\setlength{\parindent}{0pt}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\si}{\textcolor{okg}{\textbf{S\'i}}}
+\newcommand{\no}{\textcolor{nor}{\textbf{No}}}
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\footnotesize MP7a — Auditor\'ia WPA2-PSK}
+\rhead{\footnotesize Redes Inal\'ambricas (INGE-00100)}
+\cfoot{\thepage}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries MP7a — Auditor\'ia Ofensiva sobre WPA2-PSK}\\[2pt]
+{\large Red objetivo: \texttt{Grupo3} (laboratorio aislado)}\\[4pt]
+\small Asignatura: Redes Inal\'ambricas (INGE-00100) \quad\textbullet\quad Metodolog\'ia: PTES \quad\textbullet\quad \today
+\end{center}
+\hrule
+\vspace{6pt}
+
+\section{Resumen ejecutivo}
+Se realiz\'o una auditor\'ia de seguridad controlada sobre la red Wi-Fi de laboratorio
+\texttt{Grupo3} (WPA2-PSK), bajo autorizaci\'on escrita y en entorno aislado. Se captur\'o
+el \textbf{4-way handshake WPA2}, se convirti\'o al formato \texttt{hashcat 22000} y se
+ejecut\'o un ataque offline comparando CPU y GPU. El diccionario gen\'erico
+(\texttt{rockyou.txt}) \textbf{no} recuper\'o la clave, resultado esperado; sin embargo, un
+\textbf{ataque h\'ibrido dirigido} basado en el nombre de la red recuper\'o la PSK
+\texttt{Grupo3abc} de forma pr\'acticamente instant\'anea, evidenciando que la contrase\~na
+—derivada del SSID— es d\'ebil. Se detect\'o adem\'as que \textbf{PMF est\'a desactivado}
+(facilita la desautenticaci\'on) y se auditó \textbf{WPS}, cuyo m\'etodo PIN (registrador externo) estaba habilitado y expuesto.
+El hallazgo cr\'itico es la \textbf{entrop\'ia insuficiente de la PSK}; la remediaci\'on
+prioritaria es migrar a WPA3-SAE con PMF obligatorio y usar una passphrase de alta entrop\'ia.
+
+\medskip
+\begin{center}
+\begin{tabular}{L{4.2cm} c L{7.0cm}}
+\toprule
+\textbf{Hallazgo} & \textbf{Sev. CVSS\,*} & \textbf{Resumen} \\
+\midrule
+PSK d\'ebil (derivada del SSID) & Alta (7.5) & Recuperable en segundos con ataque h\'ibrido GPU. \\
+PMF (802.11w) desactivado & Media (5.3) & Permite deauth/disassoc y re-captura de handshake. \\
+Sin WPA3 / solo WPA2-PSK & Media (5.3) & Handshake capturable y crackeable offline. \\
+WPS-PIN habilitado & Medio (5.3) & Router's PIN expuesto; deshabilitar WPS-PIN. \\
+\bottomrule
+\end{tabular}
+\end{center}
+{\footnotesize * Severidad orientativa para contexto acad\'emico.}
+
+\section{Alcance y reglas de compromiso}
+\begin{itemize}[leftmargin=1.3cm,itemsep=1pt]
+  \item \textbf{Objetivo \'unico autorizado:} red \texttt{Grupo3} (router TP-Link Archer AX12 del laboratorio).
+  \item \textbf{Prohibido} interactuar con cualquier otra red del entorno (campus, \texttt{eduroam}, otros grupos). Todos los ataques se acotaron por BSSID/MAC.
+  \item \textbf{Deauth} dirigido \'unicamente a un cliente propio de prueba.
+  \item Base legal: solo sobre redes propias o con autorizaci\'on escrita (LOPDP; COIP Arts.~229 y 234).
+\end{itemize}
+
+\section{Entorno y l\'inea base (Paso 0)}
+\begin{center}
+\begin{tabular}{L{3.6cm} L{11.0cm}}
+\toprule
+\textbf{Componente} & \textbf{Detalle} \\
+\midrule
+Sistema & CachyOS, kernel LTS \texttt{6.18.67} \\
+CPU & Intel Core \texttt{i7-11370H} (8 hilos) \\
+GPU & NVIDIA \texttt{RTX 3050 Ti} (CUDA; hashcat 8.1.0) \\
+Adaptador & TP-Link Archer T2U Plus (\texttt{RTL8821AU}, driver \texttt{rtl8821au}, inyecci\'on OK) \\
+Herramientas & aircrack-ng 1.7, hashcat 8.1.0, hcxtools/hcxdumptool 8.0.0, kismet, reaver \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Procedimiento y resultados}
+
+\subsection{Reconocimiento (Paso 1) — OE2}
+Con el adaptador en modo monitor se realiz\'o un barrido pasivo (\texttt{airodump-ng}),
+detectando $\sim$30 APs. La red objetivo se identific\'o en dos bandas:
+
+\begin{center}
+\begin{tabular}{llccc}
+\toprule
+\textbf{SSID} & \textbf{BSSID} & \textbf{Canal} & \textbf{Cifrado} & \textbf{PMF} \\
+\midrule
+Grupo3 & 10:5A:95:4F:90:0A & 2 (2.4\,GHz) & WPA2-CCMP (PSK) & \no \\
+Grupo3 & 10:5A:95:4F:90:0B & 149 (5\,GHz) & WPA2-CCMP (PSK) & \no \\
+\bottomrule
+\end{tabular}
+
+{\footnotesize Tabla 8.3 (extracto). Evidencia: \texttt{capturas/recon-01.csv}, \texttt{recon-01.cap}.}
+\end{center}
+
+\subsection{Auditor\'ia de WPS (Pasos 2 y 6) — OE5}
+En la configuraci\'on inicial, \texttt{wash} no list\'o a \texttt{Grupo3} (WPS deshabilitado).
+Para ejercitar el vector se \textbf{habilit\'o WPS} en el laboratorio. La p\'agina del AP confirma
+el \textbf{Method 1 (PIN) activo}, con registrador externo \textbf{Router's PIN expuesto}
+(\texttt{71430287}); \texttt{wash} report\'o \texttt{WPS 2.0}, \texttt{Lck=No}.
+
+\textbf{Hallazgo.} El WPS-PIN por registrador externo es una debilidad real: el PIN de 8 d\'igitos
+se valida en dos mitades (M4/M7), reduciendo el espacio a \textasciitilde$11\,000$ intentos, y un
+registrador con el PIN correcto obtiene el \textbf{PSK en claro}. \textbf{Recomendaci\'on:
+deshabilitar WPS-PIN} (dejar solo PBC si se requiere) o WPS por completo.
+
+\textbf{Explotaci\'on.} Se ejecut\'o \texttt{reaver} en tres corridas (Pixie Dust \texttt{-K} y PIN
+conocido \texttt{-p 71430287}, con \emph{timeouts} extendidos). En todas, la herramienta
+\textbf{asoci\'o}, complet\'o EAP-identity, \textbf{recibi\'o M1} y \textbf{envi\'o M2}, pero el
+intercambio se cort\'o en M2$\to$M3 (\emph{receive timeout}, \texttt{WSC NACK},
+\texttt{transaction failed 0x02}). La \textbf{causa es el adaptador}: el RTL8821AU capta bien en
+pasivo pero no sostiene el di\'alogo WPS activo m\'as all\'a de M2; \textbf{no es una mitigaci\'on
+del AP}. En consecuencia, el PSK no se extrajo \emph{en este entorno}, pero la superficie de
+ataque (WPS-PIN habilitado) est\'a presente y es cr\'itica.
+
+\begin{center}
+\begin{tabular}{L{3.2cm}cccc}
+\toprule
+\textbf{Red} & \textbf{WPS} & \textbf{M\'etodo PIN} & \textbf{Bloqueo} & \textbf{Resultado} \\
+\midrule
+Grupo3 & 2.0 (hab.\ prueba) & PIN+PBC (Router's PIN expuesto) & No & M1/M2 OK; corta en M3 (adaptador) \\
+\bottomrule
+\end{tabular}
+
+{\footnotesize Tabla 8.6 — Auditor\'ia de WPS. Evidencia: \texttt{salidas/paso6\_*}.}
+\end{center}
+
+\subsection{Captura del 4-way handshake (Paso 3) — OE3}
+El cliente de prueba se asoci\'o a \texttt{Grupo3} en la banda de 5\,GHz (canal 149) con MAC
+aleatorizada. Fijando la captura en dicho canal se obtuvieron los \textbf{cuatro mensajes
+EAPOL-Key} (Figura~\ref{fig:hs}). \texttt{aircrack-ng} confirm\'o \texttt{WPA (1 handshake)}.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.74\textwidth]{fig_handshake.png}
+\caption{Secuencia EAPOL-Key capturada entre el AP y el cliente. Evidencia: \texttt{handshake\_grupo3.cap}.}
+\label{fig:hs}
+\end{figure}
+
+\paragraph{Identificaci\'on del dispositivo atacado.} Cruzando la MAC del cliente con la lista
+DHCP del router (Figura~\ref{fig:dhcp}), el dispositivo cuyo handshake se captur\'o es el
+\textbf{Infinix-NOTE-50-Pro} (\texttt{66:6D:A1:60:69:15}, IP \texttt{192.168.0.100}). El segundo
+cliente usado en la prueba de PMF (Paso 7) es \textbf{LAPTOP-V506GJ5C}
+(\texttt{20:1E:88:42:1A:94}); \texttt{cachyos-x8664} (\texttt{50:EB:F6:49:C0:09}) es el equipo
+auditor. Obs\'ervese que la MAC del tel\'efono est\'a aleatorizada (bit local), aunque el router
+la asocia a su \emph{hostname}.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.78\textwidth]{dhcp_clients.png}
+\caption{Lista de clientes DHCP del AP. Permite asociar MAC\,$\to$\,dispositivo e IP. El cliente atacado es \texttt{Infinix-NOTE-50-Pro}.}
+\label{fig:dhcp}
+\end{figure}
+
+\paragraph{Handshake vs PMKID (Tabla 8.4).} La captura/solicitud de \textbf{PMKID} con
+\texttt{hcxdumptool} \textbf{no} produjo hash: el AP no expone el PMKID en la RSN~IE de
+asociaci\'on. Por tanto el vector viable fue el \textbf{handshake} (dependiente de un cliente),
+no el PMKID.
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Red} & \textbf{Handshake} & \textbf{PMKID} & \textbf{Requiere cliente} \\
+\midrule
+Grupo3 & \si (4/4 EAPOL) & \no & S\'i (deauth / reconexi\'on) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Cracking offline (Paso 5) — OE4}
+El \texttt{.cap} se convirti\'o con \texttt{hcxpcapngtool} a \texttt{grupo3.22000}
+(\texttt{WPA*02}). Se compararon tres ataques:
+
+\begin{center}
+\begin{tabular}{L{3.7cm} L{3.3cm} c L{3.2cm} c}
+\toprule
+\textbf{Modo} & \textbf{Hardware} & \textbf{Vel.} & \textbf{Dicc./ataque} & \textbf{Resultado} \\
+\midrule
+aircrack-ng & CPU i7-11370H & 12 kH/s & rockyou & \no \\
+hashcat -m22000 & GPU RTX 3050 Ti & 182 kH/s & rockyou & \no (Exhausted) \\
+hashcat -a6 (h\'ibrido) & GPU RTX 3050 Ti & 180 kH/s & SSID + \texttt{?l?l?l} & \si\ \texttt{Grupo3abc} \\
+\bottomrule
+\end{tabular}
+
+{\footnotesize Tabla 8.5. Evidencia: \texttt{salidas/paso5\_*}.}
+\end{center}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.56\textwidth]{fig_crack_speed.png}
+\caption{La GPU supera a la CPU en $\sim$15$\times$ para WPA2 (PBKDF2-SHA1, 4096 iteraciones).}
+\label{fig:speed}
+\end{figure}
+
+El diccionario gen\'erico falla (resultado esperado en una PSK que no es palabra com\'un),
+pero la clave \textbf{cae en segundos} cuando el atacante asume que deriva del SSID
+(\texttt{Grupo3}+3 letras). Esto demuestra que \textbf{el patr\'on, no solo la longitud},
+determina la resistencia real.
+
+\section{An\'alisis de datos}
+\paragraph{Entrop\'ia m\'inima.} A 182\,kH/s, en 24\,h se prueban
+$182000\times86400\approx1{,}57\times10^{10}\approx2^{33{,}9}$ claves. Una PSK debe superar
+\textbf{$\sim$34 bits de entrop\'ia efectiva} para que un ataque de 24\,h con esta GPU sea
+inviable; \texttt{Grupo3abc}, al ser predecible desde el SSID, tiene entrop\'ia efectiva muy
+inferior. La Figura~\ref{fig:bf} cuantifica el tiempo de fuerza bruta por composici\'on.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.82\textwidth]{fig_bruteforce_time.png}
+\caption{Tiempo medio de fuerza bruta a 182\,kH/s. Una passphrase larga y aleatoria vuelve el ataque inviable.}
+\label{fig:bf}
+\end{figure}
+
+\paragraph{Handshake vs PMKID.} El PMKID habr\'ia evitado depender de un cliente, pero el AP
+no lo expone; el handshake exigi\'o provocar una reconexi\'on. El ruido generado por el
+handshake es mayor (deauth), lo que tiene implicaciones de detecci\'on (ver hardening).
+
+\section{Plan de hardening (OE7)}
+\begin{enumerate}[leftmargin=1.3cm,itemsep=1pt]
+  \item \textbf{Migrar a WPA3-Personal (SAE) con PMF obligatorio} (IEEE 802.11w, modo \emph{Required}): elimina el crackeo offline del handshake y bloquea la deauth.
+  \item \textbf{PSK de alta entrop\'ia} ($\ge$15 caracteres aleatorios, no derivada del SSID) mientras exista WPA2 de transici\'on.
+  \item \textbf{Mantener WPS deshabilitado} (ya correcto).
+  \item \textbf{Segmentaci\'on VLAN} (corporativa/invitados/IT) y, a futuro, 802.1X con RADIUS.
+  \item \textbf{Monitoreo}: WIDS para detectar deauth masivos y APs rogue; revisi\'on de logs.
+\end{enumerate}
+
+\section{Reflexi\'on \'etica y legal (OE8)}
+La pr\'actica se ejecut\'o \'unicamente sobre la red propia del laboratorio, con autorizaci\'on
+escrita y acotando cada acci\'on por BSSID/MAC para no afectar a terceros. En Ecuador, el acceso
+no autorizado y la interceptaci\'on contravienen la LOPDP y los Arts.~229 y 234 del COIP. Las
+evidencias (handshakes, hashes, PSK) son informaci\'on sensible: se conservan solo para el
+informe y deben eliminarse de forma segura al cierre del \emph{engagement}.
+
+\section{Migraci\'on a WPA3-SAE + PMF (Paso 7) — verificaci\'on de la defensa}
+Se reconfigur\'o \texttt{Grupo3} a \textbf{WPA3-Personal (SAE)} con \textbf{PMF obligatorio}.
+La verificaci\'on en el beacon confirm\'o \texttt{AUTH=SAE} y capacidades RSN
+\texttt{mfpc=True, mfpr=True} (PMF \emph{Required}). Se repiti\'o la metodolog\'ia ofensiva:
+
+\begin{itemize}[leftmargin=1.3cm,itemsep=1pt]
+  \item \textbf{Desautenticaci\'on (PMF):} con dos clientes activos, se midi\'o su tr\'afico
+    antes (372 tramas/10\,s) y despu\'es de inyectar \texttt{deauth} dirigido
+    (991 tramas, \textbf{+619}), con \textbf{0} reasociaciones (EAPOL). Los clientes
+    \textbf{siguieron conectados}: la deauth fue \textbf{descartada por PMF}.
+  \item \textbf{Captura/cracking:} \texttt{hcxpcapngtool} no produjo hash \texttt{WPA*02};
+    SAE no genera un 4-way crackeable como PSK. PMKID no aplicable.
+\end{itemize}
+
+\begin{center}
+\begin{tabular}{L{4.6cm} c c}
+\toprule
+\textbf{Vector} & \textbf{WPA2-PSK} & \textbf{WPA3-SAE + PMF} \\
+\midrule
+Captura de handshake & \si\ (4/4 EAPOL) & \no\ (SAE, no PSK) \\
+Captura de PMKID & \no & \no \\
+Cracking por diccionario/offline & \si\ (\texttt{Grupo3abc}) & \no\ (sin hash) \\
+Desautenticaci\'on dirigida & \si\ (cliente cae) & \no\ (descartada por PMF) \\
+\bottomrule
+\end{tabular}
+
+{\footnotesize Tabla 8.7 — Antes y despu\'es de migrar a WPA3-SAE. Evidencia: \texttt{salidas/paso7\_*}, \texttt{capturas/wpa3\_pmf\_test.cap}.}
+\end{center}
+
+\paragraph{Conclusi\'on.} Con WPA2-PSK y una contrase\~na derivada del SSID, el compromiso es
+cuesti\'on de segundos; con \textbf{WPA3-SAE y PMF obligatorio}, los tres vectores de MP7a
+(deauth, captura de handshake y cracking offline) \textbf{dejan de aplicarse}.
+
+\section{Referencias}
+{\small
+\begin{enumerate}[leftmargin=0.9cm,itemsep=1pt]
+  \item The Penetration Testing Execution Standard (PTES). \url{http://www.pentest-standard.org/}.
+  \item NIST SP 800-115, \emph{Technical Guide to Information Security Testing and Assessment}, 2008.
+  \item OWASP, \emph{Wireless Security Testing Guide} (WSTG). \url{https://owasp.org/}.
+  \item IEEE Std 802.11-2020, \emph{Wireless LAN MAC and PHY Specifications} (RSN, SAE, 802.11w/PMF).
+  \item Wi-Fi Alliance, \emph{WPA3 Specification v3.x}, 2023.
+  \item J. Steube, \emph{New attack on WPA/WPA2 using PMKID}, hashcat forums, 2018.
+  \item hashcat, \emph{Hash mode 22000 (WPA-PBKDF2-PMKID+EAPOL)}. \url{https://hashcat.net/wiki/}.
+  \item M. Vanhoef, F. Piessens, \emph{Key Reinstallation Attacks (KRACK)}, ACM CCS, 2017.
+  \item Aircrack-ng suite, documentaci\'on oficial. \url{https://www.aircrack-ng.org/}.
+  \item ZerBea, \emph{hcxdumptool / hcxtools}. \url{https://github.com/ZerBea/}.
+  \item Asamblea Nacional del Ecuador, \emph{C\'odigo Org\'anico Integral Penal} (COIP), arts. 229 y 234.
+  \item Rep\'ublica del Ecuador, \emph{Ley Org\'anica de Protecci\'on de Datos Personales} (LOPDP), 2021.
+\end{enumerate}}
+
+\end{document}

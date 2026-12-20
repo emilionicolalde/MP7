@@ -1,0 +1,7 @@
+Initialized backend devicesnvmlDeviceGetFanSpeed(): Not Supported
+* Speed.....: 0 MiB/s
+Status...........: Cracked
+Speed.#01........:   180.4 kH/s (6.88ms) @ Accel:54 Loops:1024 Thr:64 Vec:1
+Recovered........: 1/1 (100.00%) Digests, 1 (100.00%) new
+Progress.........: 5120/87880 (5.83%)
+Candidates.#01...: Grupo3sar -> grupotjo

@@ -1,0 +1,13 @@
+
+This is a highly experimental penetration testing tool!
+It is made to detect vulnerabilities in your NETWORK mercilessly!
+Misuse within a network, without specific authorization, may cause
+irreparable damage and result in significant consequences!
+Not understanding what you were doing is not going to work as an excuse!
+
+warning possible interfere: NetworkManager is running
+starting in headless mode (--rds=0 display off)...[?25l
+
+[?25h686 Packet(s) captured by kernel
+0 Packet(s) dropped by kernel
+exit on sigterm

@@ -1,0 +1,110 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noquoting]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\definecolor{okg}{HTML}{1B7F3B}
+\definecolor{acc}{HTML}{1A4E8A}
+\setlength{\parindent}{0pt}\setlength{\parskip}{0.35em}
+\newcommand{\q}[1]{\vspace{2pt}\textbf{\textcolor{acc}{P: #1}}\par}
+\newcommand{\rsp}[1]{\textbf{R:} #1\par\vspace{3pt}}
+\newcommand{\step}[1]{\vspace{3pt}\textbf{\textcolor{okg}{#1}}\par}
+
+\title{\vspace{-1.4cm}\textbf{Gui\'on de defensa — MP7a}\\[2pt]
+\large Auditor\'ia ofensiva WPA2-PSK y endurecimiento a WPA3}
+\author{Redes Inal\'ambricas (INGE-00100) — Grupo 3 — Universidad de Cuenca}
+\date{}
+\begin{document}
+\maketitle
+\vspace{-1.1cm}
+
+\section*{1. Apertura (30 s) — enmarca el trabajo}
+``El objetivo fue \textbf{auditar la seguridad de nuestra propia red \texttt{Grupo3}} siguiendo la
+metodolog\'ia \textbf{PTES}, demostrar que una WPA2-PSK con contrase\~na d\'ebil es
+comprometible, y \textbf{verificar que migrar a WPA3-SAE con PMF} neutraliza el ataque.''
+\begin{itemize}[leftmargin=1.2cm,itemsep=0pt,topsep=1pt]
+  \item \textbf{Alcance:} solo \texttt{Grupo3} (BSSID \texttt{10:5A:95:4F:90:0A/0B}) y clientes propios.
+  \item \textbf{Autorizaci\'on:} laboratorio controlado; filtros por BSSID/MAC, deauth dirigido.
+  \item \textbf{Legal:} COIP arts.\ 229/234 y LOPDP — nunca se tocaron redes de terceros.
+\end{itemize}
+
+\section*{2. Recorrido PTES (2--3 min) — di qu\'e, con qu\'e y por qu\'e}
+\step{Reconocimiento.} ``Puse el adaptador (RTL8821AU) en modo monitor y con \texttt{airodump-ng}
+mapee las redes; identifiqu\'e \texttt{Grupo3} en 2.4 y 5\,GHz.'' \emph{Por qu\'e:} localizar
+objetivo, canal y clientes antes de actuar.
+
+\step{Captura del handshake.} ``El cliente reconecta en \textbf{5\,GHz (ch149)}, as\'i que captur\'e
+ah\'i el \textbf{4-way handshake} (4 EAPOL). Un \texttt{deauth} dirigido fuerza la reconexi\'on.''
+\emph{Por qu\'e:} el handshake contiene el material para atacar la PSK \emph{offline}.
+
+\step{Conversi\'on y cracking.} ``Convert\'i la captura a \textbf{hash 22000} con
+\texttt{hcxpcapngtool} y lo ataqu\'e con \texttt{hashcat} en la \textbf{GPU (RTX 3050 Ti)}.
+\texttt{rockyou} fall\'o, pero un \textbf{ataque h\'ibrido} (SSID \texttt{Grupo3} + 3 min\'usculas)
+recuper\'o \texttt{Grupo3abc} al instante.'' \emph{Por qu\'e:} demuestra el riesgo real — la clave
+se deriva del nombre de la red.
+
+\step{WPS.} ``Auditamos WPS: el \textbf{m\'etodo PIN (registrador externo) estaba habilitado} y el
+Router's PIN expuesto. \texttt{reaver} asocia y recibe M1, pero el \textbf{adaptador} no sostiene
+el intercambio hasta M3; no es defensa del AP. Como \emph{hardening} \textbf{deshabilitamos WPS}.''
+
+\step{Migraci\'on a WPA3 (la defensa).} ``Reconfiguramos \texttt{Grupo3} a \textbf{WPA3-SAE con PMF
+obligatorio}. Repetimos los ataques: el \textbf{deauth es descartado} (los clientes siguen
+conectados, +619 tramas, 0 reconexi\'on) y \textbf{ya no hay handshake crackeable} (SAE no produce
+un 4-way de PSK).'' \emph{Conclusi\'on:} los tres vectores de MP7a dejan de aplicarse.
+
+\section*{3. Hallazgo clave y remediaci\'on (30 s)}
+``El problema no es WPA2 en s\'i, sino la \textbf{entrop\'ia insuficiente} de la PSK. A 182\,kH/s,
+un d\'ia cubre $\approx 2^{34}$ claves: la passphrase debe superar \textbf{34 bits}. Remediaci\'on
+priorizada: \textbf{WPA3-SAE + PMF obligatorio}, passphrase larga y aleatoria, WPS deshabilitado, y
+para entornos corporativos \textbf{802.1X/RADIUS con VLAN}.''
+
+\section*{4. Preguntas dif\'iciles y c\'omo responderlas}
+
+\q{¿Por qu\'e no capturaste PMKID?}
+\rsp{El AP \textbf{no lo expone} (no incluye el PMKID en el M1). \texttt{hcxdumptool} no obtuvo
+ninguno; lo documentamos como hallazgo: ese AP no es vulnerable al ataque \emph{clientless}.}
+
+\q{Entonces, ¿crackeaste WPS o no?}
+\rsp{No se recuper\'o el PIN. El m\'etodo PIN \textbf{s\'i estaba habilitado} (vector presente), pero
+el \textbf{adaptador RTL8821AU} no completa el intercambio WPS activo m\'as all\'a de M2. Es una
+limitaci\'on de \emph{hardware de ataque}, no una protecci\'on del router. Con un adaptador
+Atheros s\'i completar\'ia.}
+
+\q{¿Por qu\'e el handshake en 5\,GHz y no en 2.4?}
+\rsp{El cliente hace \emph{roaming} y reconecta en 5\,GHz (ch149, BSSID \texttt{...0B}) con
+\textbf{MAC aleatorizada}. Capturar en el canal equivocado da 0 EAPOL; por eso fij\'e ch149.}
+
+\q{¿Qu\'e ventaja real dio la GPU?}
+\rsp{$\approx$\textbf{15$\times$} sobre la CPU (182\,kH/s vs 12\,kH/s en este equipo). No es magia:
+acelera el \emph{diccionario/fuerza bruta}, pero contra una passphrase de alta entrop\'ia sigue
+siendo inviable. Lo que rompi\'o la clave fue que era \textbf{adivinable}, no la GPU.}
+
+\q{¿Por qu\'e WPA3 detiene el deauth si antes funcionaba?}
+\rsp{WPA3 obliga \textbf{PMF (802.11w)}: las tramas de gesti\'on (deauth/disassoc) van
+\textbf{protegidas/autenticadas}, as\'i que el cliente \textbf{ignora} un deauth falsificado. Lo
+verificamos: tras el ataque los clientes seguir\'an transmitiendo y no hubo reconexi\'on.}
+
+\q{¿SAE no se puede crackear igual?}
+\rsp{No con captura pasiva: SAE (Dragonfly) usa un intercambio tipo \emph{PAKE} con
+\textbf{forward secrecy}; no se obtiene un hash offline como en PSK. No se gener\'o ning\'un
+\texttt{WPA*02}.}
+
+\q{¿Todo esto fue legal?}
+\rsp{S\'i: red propia, en laboratorio, con alcance acotado por BSSID/MAC y deauth dirigido \'unicamente
+a nuestros clientes. Ninguna red ajena fue auditada (COIP 229/234, LOPDP).}
+
+\section*{5. Si piden demostraci\'on en vivo}
+Ejecutar \texttt{salidas/demo\_mp7a.sh} (men\'u):
+\textbf{(1)} recon de \texttt{Grupo3} mostrando que ya es \textbf{WPA3-SAE+PMF};
+\textbf{(2)} verificar el handshake guardado (4 EAPOL);
+\textbf{(3)} \textbf{cracking en vivo} del hash guardado con \texttt{hashcat} (recupera
+\texttt{Grupo3abc} en segundos);
+\textbf{(4)} \textbf{deauth bajo PMF} mostrando que el cliente no cae.
+Todo es \textbf{seguro y reproducible} y no modifica la red.
+
+\end{document}

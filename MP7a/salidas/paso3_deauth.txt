@@ -1,0 +1,2 @@
+10:18:04  Waiting for beacon frame (BSSID: 10:5A:95:4F:90:0A) on channel 44
+10:18:05  wlan1 is on channel 44, but the AP uses channel 2

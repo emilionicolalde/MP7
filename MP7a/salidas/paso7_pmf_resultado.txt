@@ -1,0 +1,13 @@
+Frames del cliente ANTES de deauth: 0
+>>> Enviando deauth dirigido al cliente (debe ser ignorado por PMF)...
+Frames del cliente DESPUES de deauth: 0  (delta=0)
+EAPOL (4-way reconexion) capturados: 0
+=== Veredicto ===
+El cliente dejo de transmitir (revisar: pudo cambiar de banda/MAC).
+=== ¿Hash crackeable? ===
+EAPOL ANONCE error corrections (NC)......: not detected
+This dump file does not contain undirected proberequest frames.
+This dump file does not contain important frames like authentication, association or reassociation.
+This dump file does not contain enough EAPOL M1 frames.
+Information: no hashes written to hash files
+No se genero hash WPA*02 (SAE no es crackeable como PSK).

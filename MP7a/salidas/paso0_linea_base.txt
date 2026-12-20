@@ -1,0 +1,32 @@
+######## MP7a — PASO 0: LÍNEA BASE DEL ENTORNO ########
+Fecha: 2026-12-14 10:23:50 -05
+
+==== Sistema operativo / kernel ====
+LSB Version:	n/a
+Distributor ID:	cachyos
+Description:	CachyOS
+Release:	rolling
+Codename:	n/a
+6.18.67-1-cachyos-lts
+
+==== CPU ====
+CPU(s):                                   8
+CPU(s) factor de escala MHz:              84%
+CPU(s) del nodo NUMA 0:                   0-7
+
+==== GPU (hashcat) ====
+NVIDIA GeForce RTX 3050 Ti Laptop GPU, 620.85.02, 4096 MiB
+
+==== Adaptador Wi-Fi (atacante) ====
+Bus 003 Device 002: ID 2357:0120 TP-Link Archer T2U PLUS [RTL8821AU]
+driver: rtl8821au
+rtl8821au/5.12.5.2, 6.18.67-1-cachyos-lts, x86_64: installed
+
+==== Versiones de herramientas ====
+aircrack-ng: 
+hashcat: v8.1.0
+hcxdumptool: hcxdumptool 8.0.0 (C) 2026 ZeroBeat
+hcxpcapngtool: hcxpcapngtool 8.0.0 (C) 2026 ZeroBeat
+Reaver v1.6.6 WiFi Protected Setup Attack Tool
+Kismet 2026.10.R1-9ea2ca0e9
+Nombre del modelo CPU: 11th Gen Intel Core i7-11370H @ 3.30GHz

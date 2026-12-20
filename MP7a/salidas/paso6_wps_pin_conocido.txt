@@ -1,0 +1,7 @@
+[+] Trying pin "71430287"
+[+] Sending association request
+[+] Associated with 10:5A:95:4F:90:0A (ESSID: Grupo3)
+[+] Received M1 message
+[+] Sending M2 message
+[+] Sending WSC NACK
+[!] WPS transaction failed (code: 0x02), re-trying last pin

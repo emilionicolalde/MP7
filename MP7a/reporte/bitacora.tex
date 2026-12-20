@@ -1,0 +1,70 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlength{\parindent}{0pt}
+
+\title{\vspace{-1.5cm}\textbf{Bit\'acora de auditor\'ia — MP7a}\\[2pt]
+\large Auditor\'ia ofensiva WPA2-PSK y migraci\'on a WPA3}
+\author{Universidad de Cuenca — Redes Inal\'ambricas (INGE-00100) — Grupo 3}
+\date{Entorno controlado de laboratorio · red propia \texttt{Grupo3}}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\textbf{Alcance y autorizaci\'on.} Todas las acciones se ejecutaron \emph{exclusivamente} contra la
+red propia \texttt{Grupo3} (BSSID 2.4\,GHz \texttt{10:5A:95:4F:90:0A}, 5\,GHz
+\texttt{10:5A:95:4F:90:0B}) y sus clientes de prueba, dentro de un laboratorio controlado. Los
+ataques se acotaron por BSSID/MAC (filtros, deauth dirigido). Ninguna red de terceros, campus ni
+\texttt{eduroam} fue auditada. Base legal: COIP arts. 229/234 y LOPDP.\\[4pt]
+
+\textbf{Equipo.} Auditor: \texttt{cachyos-x8664} (i7-11370H, RTX 3050 Ti), adaptador TP-Link Archer
+T2U Plus (RTL8821AU, driver \texttt{rtl8821au}, \texttt{power\_save off}), kernel LTS 6.18.67.
+Cliente atacado: \texttt{Infinix-NOTE-50-Pro} (\texttt{66:6D:A1:60:69:15}). Segundo cliente:
+\texttt{LAPTOP-V506GJ5C} (\texttt{20:1E:88:42:1A:94}).
+
+\vspace{4pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{L{2.4cm} L{1.0cm} L{4.2cm} L{3.0cm} L{4.4cm}}
+\toprule
+\textbf{Fecha / hora} & \textbf{Paso} & \textbf{Acci\'on} & \textbf{Herramienta} & \textbf{Resultado / evidencia} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Fecha / hora} & \textbf{Paso} & \textbf{Acci\'on} & \textbf{Herramienta} & \textbf{Resultado / evidencia} \\
+\midrule
+\endhead
+
+2026-12-14 10:24 & 0 & L\'inea base del entorno (interfaces, driver, regdomain) & \texttt{ip/iw/airmon-ng} & OK · \texttt{salidas/paso0\_linea\_base.txt} \\
+2026-12-14 10:24 & 1 & Reconocimiento pasivo dual-band (\textasciitilde30 APs) & \texttt{airodump-ng} & \texttt{Grupo3} identificada · \texttt{capturas/recon-01.csv} \\
+2026-12-14 10:25 & 2 & Detecci\'on de WPS & \texttt{wash} & WPS inicialmente deshabilitado · \texttt{salidas/paso2\_wps\_wash.txt} \\
+2026-12-14 10:28 & 4 & Intento de captura PMKID & \texttt{hcxdumptool} & AP no expone PMKID (documentado) \\
+2026-12-15 10:18 & 3 & Desautenticaci\'on dirigida al cliente & \texttt{aireplay-ng} & Cliente reasocia en 5\,GHz · \texttt{salidas/paso3\_deauth.txt} \\
+2026-12-15 10:23--10:37 & 3 & Captura del 4-way handshake (ch149) & \texttt{airodump-ng} & 4/4 EAPOL · \texttt{capturas/handshake\_grupo3.cap} \\
+2026-12-15 10:37 & 4 & Conversi\'on a hash 22000 & \texttt{hcxpcapngtool} & \texttt{WPA*02} · \texttt{capturas/grupo3.22000} \\
+2026-12-15 10:39 & 5 & Cracking por diccionario (rockyou) & \texttt{hashcat} & Exhausted (no estaba en lista) \\
+2026-12-15 10:40 & 5 & Ataque h\'ibrido (SSID + \texttt{?l?l?l}) & \texttt{hashcat -a 6} & PSK \texttt{Grupo3abc} recuperada \\
+2026-12-15 10:41--10:43 & 5 & Comparativa de rendimiento CPU vs GPU & \texttt{aircrack-ng / hashcat} & 12\,k/s vs 182\,kH/s · \texttt{paso5\_tabla\_rendimiento.txt} \\
+2026-12-17 09:38--10:19 & 6 & WPS habilitado; WPS-PIN (Router's PIN \texttt{71430287}); Pixie Dust y PIN conocido & \texttt{wash / reaver} & Asocia, recibe M1/env\'ia M2, corta en M3 (adaptador) · \texttt{paso6\_*} \\
+2026-12-17 09:5x & 7 & Migraci\'on a WPA3-SAE + PMF (verificaci\'on beacon) & \texttt{airodump-ng / tshark} & \texttt{AUTH=SAE}, \texttt{mfpr=True} \\
+2026-12-17 09:52--09:54 & 7 & Prueba de deauth bajo PMF & \texttt{aireplay-ng / tshark} & Deauth descartada (+619 tramas, 0 reconex.) · \texttt{wpa3\_pmf\_test.cap} \\
+\bottomrule
+\end{longtable}
+
+\vspace{2pt}
+\textbf{Cierre y limpieza de artefactos.} Al finalizar: interfaz devuelta a modo \emph{managed};
+\textbf{WPS deshabilitado} v\'ia HTTP sobre el panel del AP (\texttt{wps\_label=off}), verificado con
+\texttt{wash} (ya no anuncia WPS) y confirmada la continuidad de \texttt{Grupo3} en WPA3. Para MP7b
+se reconfigurar\'a \texttt{Grupo3} a WPA2/WPA3-Enterprise (802.1X). Las evidencias
+(\texttt{.cap}, \texttt{.22000}, \texttt{salidas/}) se conservan para la entrega y se destruir\'an
+tras la calificaci\'on conforme a la LOPDP.
+
+\end{document}

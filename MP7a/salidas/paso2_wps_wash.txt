@@ -1,0 +1,7 @@
+BSSID               Ch  dBm  WPS  Lck  Vendor    ESSID
+--------------------------------------------------------------------------------
+2C:CF:67:2A:EA:8B    1  -58  2.0  No   Broadcom  Dofbot
+BC:07:1D:4A:0C:AB    8  -80  2.0  No   Unknown   Freddy
+18:CF:24:4E:B6:BC    9  -34  2.0  No   Unknown   HUAWEI-2.4G-g39H
+BSSID               Ch  dBm  WPS  Lck  Vendor    ESSID
+--------------------------------------------------------------------------------

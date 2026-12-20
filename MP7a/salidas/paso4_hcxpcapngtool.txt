@@ -1,0 +1,68 @@
+hcxpcapngtool 8.0.0 reading from handshake_grupo3.cap...
+Failed to read pcap packet header for packet 70088
+
+summary capture file
+--------------------
+file name................................: handshake_grupo3.cap
+version (pcap/cap).......................: 2.4 (very basic format without any additional information)
+timestamp minimum (timestamp)............: 15.12.2026 15:35:51 (1797348951)
+timestamp maximum (timestamp)............: 15.12.2026 15:37:22 (1797349042)
+duration (rounded).......................: 1m:31s
+used capture interfaces..................: 1
+link layer header type...................: DLT_IEEE802_11 (105) very basic format without any additional information about the quality
+endianness (capture system)..............: little endian
+packets inside...........................: 70088
+ESSID (total unique).....................: 1
+ACTION (total)...........................: 4
+ACTION (containing ESSID)................: 1
+PROBERESPONSE (total)....................: 1
+AUTHENTICATION (total)...................: 1
+AUTHENTICATION (OPEN SYSTEM).............: 1
+ASSOCIATIONREQUEST (total)...............: 1
+WPA encrypted............................: 26
+EAPOL messages (total)...................: 4
+EAPOL RSN messages.......................: 4
+EAPOLTIME gap (measured maximum msec)....: 13
+EAPOL ANONCE error corrections (NC)......: not detected
+EAPOL M1 authentication length (max).....: 95 (99)
+EAPOL M1 messages (total)................: 1
+EAPOL M2 authentication length (max).....: 117 (121)
+EAPOL M2 messages (total)................: 1
+EAPOL M3 authentication length (max).....: 151 (155)
+EAPOL M3 messages (total)................: 1
+EAPOL M4 authentication length (max).....: 95 (99)
+EAPOL M4 messages (total)................: 1
+EAPOL M4 messages (zeroed NONCE).........: 1
+EAPOL pairs (total)......................: 2
+EAPOL pairs (best).......................: 1
+EAPOL pairs written to 22000 hash file...: 1 (RC checked)
+EAPOL M32E2 (authorized - ANONCE from M3): 1
+packet read error........................: 1
+
+Information: limited dump file format detected!
+This file format is a very basic format to save captured network data.
+It is recommended to use PCAP Next Generation dump file format (or pcapng for short) instead. The PCAP Next Generation dump file format is an attempt to overcome the limitations of the currently widely used (but very limited) libpcap (cap, pcap) format.
+https://www.wireshark.org/docs/wsug_html_chunked/AppFiles.html#ChAppFilesCaptureFilesSection
+https://github.com/pcapng/pcapng
+
+Information: radiotap header is missing!
+Radiotap is a de facto standard for 802.11 frame injection and reception. The radiotap header format is a mechanism to supply additional information about frames, from the driver to userspace applications.
+https://www.radiotap.org/
+
+Information: missing frames!
+This dump file does not contain undirected proberequest frames.
+An undirected proberequest may contain information about the PSK. It always happens if the capture file was cleaned or it could happen if filter options are used during capturing.
+That makes it hard to recover the PSK.
+https://github.com/ZerBea/hcxdumptool/discussions/526
+
+Information: missing frames!
+This dump file does not contain enough EAPOL M1 frames.
+It always happens if the capture file was cleaned or it could happen if filter options are used during capturing.
+That makes it impossible to calculate nonce-error-correction values.
+https://hashcat.net/forum/thread-6361.html
+
+
+session summary
+---------------
+processed cap files...................: 1
+
